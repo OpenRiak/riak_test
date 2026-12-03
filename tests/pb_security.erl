@@ -75,17 +75,48 @@ confirm() ->
 
     ?LOG_INFO("Deploy some nodes"),
     PrivDir = rt:priv_dir(),
-    Conf = [
-            {riak_core, [
-                {default_bucket_props, [{allow_mult, true}, {dvv_enabled, true}]},
-                {ssl, [
-                    {certfile, filename:join([CertDir,"site3.basho.com/cert.pem"])},
-                    {keyfile, filename:join([CertDir, "site3.basho.com/key.pem"])},
-                    {cacertfile, filename:join([CertDir, "site3.basho.com/cacerts.pem"])}
-                    ]},
-                {job_accept_class, undefined}
-                ]}
-           ],
+    Conf =
+        [
+            {
+                riak_core,
+                [
+                    {
+                        default_bucket_props,
+                        [{allow_mult, true}, {dvv_enabled, true}]
+                    },
+                    {
+                        ssl,
+                        [
+                            {
+                                certfile,
+                                filename:join(
+                                    [CertDir,"site3.basho.com/cert.pem"]
+                                )
+                            },
+                            {
+                                keyfile,
+                                filename:join(
+                                    [CertDir, "site3.basho.com/key.pem"]
+                                )
+                            },
+                            {
+                                cacertfile,
+                                filename:join(
+                                    [CertDir, "site3.basho.com/cacerts.pem"]
+                                )
+                            }
+                        ]
+                    },
+                    {job_accept_class, undefined},
+                    {ring_creation_size, 16},
+                    {handoff_concurrency, 8},
+                    {forced_ownership_handoff, 8},
+                    {vnode_inactivity_timeout, 4000},
+                    {vnode_management_timer, 2000}
+                ]
+            },
+            {riak_kv, [{api_block_list, []}]}
+        ],
 
     MD = riak_test_runner:metadata(),
     HaveIndexes = case proplists:get_value(backend, MD) of

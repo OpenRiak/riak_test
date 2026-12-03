@@ -94,7 +94,8 @@ confirm() ->
                     [
                         {tictacaae_active, active},
                         {anti_entropy, passive},
-                        {replrtq_enablesrc, enabled}
+                        {replrtq_enablesrc, enabled},
+                        {api_block_list, []}
                     ]
             }
     ],

@@ -36,13 +36,34 @@
 -include_lib("kernel/include/logger.hrl").
 -include_lib("stdlib/include/assert.hrl").
 
+-define(CONFIG,
+    [
+        {
+            riak_core,
+                [
+                    {ring_creation_size, 16},
+                    {handoff_concurrency, 8},
+                    {forced_ownership_handoff, 8},
+                    {vnode_inactivity_timeout, 4000},
+                    {vnode_management_timer, 2000}
+                ]
+        },
+        {
+            riak_kv,
+                [
+                    {api_block_list, []}
+                ]
+        }
+    ]
+).
+
 %% @doc this map function always bails with a function clause error on
 %% notfound
 map_never_notfound(Object, _, _) when Object /= {error, notfound} ->
     [ok].
 
 confirm() ->
-    Nodes = rt:build_cluster(1),
+    Nodes = rt:build_cluster(1, ?CONFIG),
 
     rt:load_modules_on_nodes([?MODULE], Nodes),
 

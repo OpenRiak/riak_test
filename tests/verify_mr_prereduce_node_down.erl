@@ -39,11 +39,32 @@
 -include_lib("kernel/include/logger.hrl").
 -include_lib("stdlib/include/assert.hrl").
 
+-define(CONFIG,
+    [
+        {
+            riak_core,
+                [
+                    {ring_creation_size, 16},
+                    {handoff_concurrency, 8},
+                    {forced_ownership_handoff, 8},
+                    {vnode_inactivity_timeout, 4000},
+                    {vnode_management_timer, 2000}
+                ]
+        },
+        {
+            riak_kv,
+                [
+                    {api_block_list, []}
+                ]
+        }
+    ]
+).
+
 %% @doc riak_test callback
 confirm() ->
     NodeCount = 4,
     ?LOG_INFO("Build ~b-node cluster", [NodeCount]),
-    [Primary,ToKill|_] = rt:build_cluster(NodeCount),
+    [Primary,ToKill|_] = rt:build_cluster(NodeCount, ?CONFIG),
 
     %% We need one node down for this test
     rt:stop_and_wait(ToKill),
