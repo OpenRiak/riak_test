@@ -32,11 +32,42 @@
 -define(VAL1, val1).
 -define(VAL2, val2).
 
+-define(CONFIG(ExchangeModule),
+    [
+        {
+            riak_core,
+            [
+                {ring_creation_size, 32},
+                {metadata_exchange_module, ExchangeModule},
+                {handoff_concurrency, 8},
+                {forced_ownership_handoff, 8},
+                {vnode_inactivity_timeout, 4000},
+                {vnode_management_timer, 2000},
+                {broadcast_exchange_timer, 2000}
+            ]
+        }
+    ]
+).
+
 confirm() ->
-    Nodes = rt:build_cluster(5),
-    ok = test_fold_full_prefix(Nodes),
-    ok = test_metadata_conflicts(Nodes),
-    ok = test_writes_after_partial_cluster_failure(Nodes),
+    Nodes34 = rt:build_cluster(5, ?CONFIG(riak_core_metadata_exchange_fsm)),
+    ?LOG_INFO("============================================"),
+    ?LOG_INFO("Testing with riak_core_metadata_exchange_fsm"),
+    ?LOG_INFO("============================================"),
+    ok = test_fold_full_prefix(Nodes34),
+    ok = test_metadata_conflicts(Nodes34),
+    ok = test_writes_after_partial_cluster_failure(Nodes34),
+    rt:clean_cluster(Nodes34),
+    ?LOG_INFO("============================================"),
+    ?LOG_INFO("Testing with riak_core_metadata_map_exchange"),
+    ?LOG_INFO("============================================"),
+    Nodes40R = rt:build_cluster(5, ?CONFIG(riak_core_metadata_map_exchange)),
+    ok = test_fold_full_prefix(Nodes40R),
+    ok = test_metadata_conflicts(Nodes40R),
+    ok = test_writes_after_partial_cluster_failure(Nodes40R),
+    ok = wait_for_exchange_in_sync(hd(Nodes40R)),
+    {LR, RR} = sum_all_local_repairs(Nodes40R),
+    ?assert((LR + RR) > 0),
     pass.
 
 %% 1. write a key and waits til it propagates around the cluster
@@ -84,8 +115,8 @@ test_metadata_conflicts([N1, N2 | _]=Nodes) ->
 
     %% assert that we still have siblings since write_conflicting uses allow_put=false
     ?LOG_INFO("checking object count after resolve on get w/o put"),
-    ?assertEqual(2, rpc:call(N1, ?MODULE, object_count, [?PREFIX1, ?KEY2])),
-    ?assertEqual(2, rpc:call(N2, ?MODULE, object_count, [?PREFIX1, ?KEY2])),
+    ?assertEqual(2, erpc:call(N1, ?MODULE, object_count, [?PREFIX1, ?KEY2])),
+    ?assertEqual(2, erpc:call(N2, ?MODULE, object_count, [?PREFIX1, ?KEY2])),
 
     %% iterate over the values and ensure we can resolve w/o doing a put
     ?assertEqual([{?KEY2, lists:usort([?VAL1, ?VAL2])}],
@@ -93,8 +124,8 @@ test_metadata_conflicts([N1, N2 | _]=Nodes) ->
     ?assertEqual([{?KEY2, lists:usort([?VAL1, ?VAL2])}],
                  metadata_to_list(N2, ?PREFIX1, [{allow_put, false}])),
     ?LOG_INFO("checking object count after resolve on itr_key_values w/o put"),
-    ?assertEqual(2, rpc:call(N1, ?MODULE, object_count, [?PREFIX1, ?KEY2])),
-    ?assertEqual(2, rpc:call(N2, ?MODULE, object_count, [?PREFIX1, ?KEY2])),
+    ?assertEqual(2, erpc:call(N1, ?MODULE, object_count, [?PREFIX1, ?KEY2])),
+    ?assertEqual(2, erpc:call(N2, ?MODULE, object_count, [?PREFIX1, ?KEY2])),
 
     %% assert that we no longer have siblings when allow_put=true
     ?LOG_INFO("checking object count afger resolve on get w/ put"),
@@ -108,8 +139,8 @@ test_metadata_conflicts([N1, N2 | _]=Nodes) ->
     ok.
 
 write_conflicting(N1, N2, Prefix, Key, Val1, Val2) ->
-    rpc:call(N1, riak_core_metadata_manager, put, [{Prefix, Key}, undefined, Val1]),
-    rpc:call(N2, riak_core_metadata_manager, put, [{Prefix, Key}, undefined, Val2]),
+    erpc:call(N1, riak_core_metadata_manager, put, [{Prefix, Key}, undefined, Val1]),
+    erpc:call(N2, riak_core_metadata_manager, put, [{Prefix, Key}, undefined, Val2]),
     wait_until_metadata_value([N1, N2], Prefix, Key,
                               [{resolver, fun list_resolver/2},
                                {allow_put, false}],
@@ -137,13 +168,13 @@ metadata_to_list(Node, FullPrefix) ->
     metadata_to_list(Node, FullPrefix, []).
 
 metadata_to_list(Node, FullPrefix, Opts) ->
-    rpc:call(Node, riak_core_metadata, to_list, [FullPrefix, Opts]).
+    erpc:call(Node, riak_core_metadata, to_list, [FullPrefix, Opts]).
 
 metadata_put(Node, Prefix, Key, FunOrVal) ->
-    ok = rpc:call(Node, riak_core_metadata, put, [Prefix, Key, FunOrVal]).
+    ok = erpc:call(Node, riak_core_metadata, put, [Prefix, Key, FunOrVal]).
 
 metadata_get(Node, Prefix, Key, Opts) ->
-    rpc:call(Node, riak_core_metadata, get, [Prefix, Key, Opts]).
+    erpc:call(Node, riak_core_metadata, get, [Prefix, Key, Opts]).
 
 wait_until_metadata_value(Nodes, Prefix, Key, Val) ->
     wait_until_metadata_value(Nodes, Prefix, Key, [], Val).
@@ -163,16 +194,56 @@ wait_until_object_count(Nodes, Prefix, Key, Count) when is_list(Nodes) ->
 wait_until_object_count(Node, Prefix, Key, Count) ->
     ?LOG_INFO("wait until {~0p, ~0p} has object count ~0p on ~0p", [Prefix, Key, Count, Node]),
     F = fun() ->
-                Count =:= rpc:call(Node, ?MODULE, object_count, [Prefix, Key])
+                Count =:= erpc:call(Node, ?MODULE, object_count, [Prefix, Key])
         end,
     ?assertEqual(ok, rt:wait_until(F)),
     ok.
 
-
 eager_peers(Node, Root) ->
-    {Eagers, _} = rpc:call(Node, riak_core_broadcast, debug_get_peers, [Node, Root]),
+    {Eagers, _} = erpc:call(Node, riak_core_broadcast, debug_get_peers, [Node, Root]),
     Eagers.
 
 print_tree(Root, Nodes) ->
-    Tree = rpc:call(Root, riak_core_broadcast, debug_get_tree, [Root, Nodes]),
+    Tree = erpc:call(Root, riak_core_broadcast, debug_get_tree, [Root, Nodes]),
     ?LOG_INFO("broadcast tree: ~0p", [Tree]).
+
+wait_for_exchange_in_sync(Node) ->
+    {T, S} = get_insync_total(Node),
+    rt:wait_until(
+        fun() -> {T0, S0} = get_insync_total(Node), T0 > T andalso S0 > S end
+    ).
+
+get_insync_total(Node) ->
+    Stats = rt:get_stats(Node),
+    {<<"metadata_exchange_in_sync_total">>, T} =
+        lists:keyfind(<<"metadata_exchange_in_sync_total">>, 1, Stats),
+    {<<"metadata_exchange_started_total">>, S} =
+        lists:keyfind(<<"metadata_exchange_started_total">>, 1, Stats),
+    ?LOG_INFO("In-sync metadata exchanges on ~w ~w out of ~w", [Node, T, S]),
+    {T, S}.
+
+sum_all_local_repairs(Nodes) ->
+    lists:foldl(
+        fun(N, {LAcc, RAcc}) ->
+            S = rt:get_stats(N),
+            {<<"metadata_exchange_local_repair_total">>, LT} =
+                lists:keyfind(
+                    <<"metadata_exchange_local_repair_total">>,
+                    1,
+                    S
+                ),
+            {<<"metadata_exchange_remote_repair_total">>, RT} =
+                lists:keyfind(
+                    <<"metadata_exchange_remote_repair_total">>,
+                    1,
+                    S
+                ),
+            ?LOG_INFO(
+                "On node ~w local repairs ~w remote repairs ~w",
+                [N, LT, RT]
+            ),
+            {LAcc + LT, RAcc + RT}
+        end,
+        {0, 0},
+        Nodes
+    ).
