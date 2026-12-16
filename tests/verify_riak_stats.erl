@@ -950,6 +950,8 @@ common_stats() ->
         <<"sys_threads_enabled">>,
         <<"sys_wordsize">>,
         <<"tools_version">>,
+        <<"uncovered_preflists">>,
+        <<"uncovered_preflists2">>,
         <<"vnode_counter_update">>,
         <<"vnode_counter_update_time_100">>,
         <<"vnode_counter_update_time_95">>,
