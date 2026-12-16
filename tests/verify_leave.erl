@@ -25,15 +25,30 @@
 -include_lib("kernel/include/logger.hrl").
 -include_lib("stdlib/include/assert.hrl").
 
--import(rt, [build_cluster/1,
+-import(rt, [build_cluster/2,
              leave/1,
              wait_until_unpingable/1,
              status_of_according_to/2,
              remove/2]).
 
+-define(CONFIG,
+    [
+        {
+            riak_core,
+            [
+                {ring_creation_size, 32},
+                {handoff_concurrency, 8},
+                {forced_ownership_handoff, 8},
+                {vnode_inactivity_timeout, 4000},
+                {vnode_management_timer, 2000}
+            ]
+        }
+    ]
+).
+
 confirm() ->
     %% Bring up a 3-node cluster for the test
-    Nodes = build_cluster(3),
+    Nodes = build_cluster(3, ?CONFIG),
     [Node1, Node2, Node3] = Nodes,
 
     %% Have node2 leave

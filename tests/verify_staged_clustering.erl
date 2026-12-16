@@ -33,8 +33,23 @@
 -include_lib("kernel/include/logger.hrl").
 -include_lib("stdlib/include/assert.hrl").
 
+-define(CONFIG,
+    [
+        {
+            riak_core,
+            [
+                {ring_creation_size, 32},
+                {handoff_concurrency, 8},
+                {forced_ownership_handoff, 8},
+                {vnode_inactivity_timeout, 4000},
+                {vnode_management_timer, 2000}
+            ]
+        }
+    ]
+).
+
 confirm() ->
-    Nodes = rt:deploy_nodes(4),
+    Nodes = rt:deploy_nodes(4, ?CONFIG),
     [Node1, Node2, Node3, Node4] = Nodes,
     Nodes123 = [Node1, Node2, Node3],
     Nodes23 = [Node2, Node3],

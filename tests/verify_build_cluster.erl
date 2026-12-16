@@ -25,14 +25,27 @@
 -include_lib("kernel/include/logger.hrl").
 -include_lib("stdlib/include/assert.hrl").
 
+-define(CONFIG,
+    [
+        {
+            riak_core,
+            [
+                {ring_creation_size, 32},
+                {handoff_concurrency, 8},
+                {forced_ownership_handoff, 8},
+                {vnode_inactivity_timeout, 4000},
+                {vnode_management_timer, 2000}
+            ]
+        }
+    ]
+).
+
 confirm() ->
     %% test requires allow_mult=false b/c of rt:systest_read
     rt:set_conf(all, [{"buckets.default.allow_mult", "false"}]),
     %% Deploy a set of new nodes
     ?LOG_INFO("Deploying 4 nodes"),
-    %% handoff_concurrency needs to be raised to make the leave operation faster.
-    %% most clusters go up to 10, but this one is one louder, isn't it?
-    [Node1, Node2, Node3, Node4] = Nodes = rt:deploy_nodes(4, [{riak_core, [{handoff_concurrency, 11}]}]),
+    [Node1, Node2, Node3, Node4] = Nodes = rt:deploy_nodes(4, ?CONFIG),
 
     %% Ensure each node owns 100% of it's own ring
     ?LOG_INFO("Ensure each nodes 100% of it's own ring"),
