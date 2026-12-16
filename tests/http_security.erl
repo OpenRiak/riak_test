@@ -144,6 +144,12 @@ confirm() ->
 
     ?LOG_INFO("Enabling Security"),
     ok = erpc:call(Node, riak_core_console, security_enable, [[]]),
+    lists:foreach(
+        fun(N) ->
+            rt:wait_until(erpc:call(N, riak_core_security, is_enabled, []))
+        end,
+        Nodes
+    ),
     ?LOG_INFO("Creating a non-SSL client"),
     C0A = create_client(IP0, Port0, []),
     ?LOG_INFO("Allow insecure http ops for backwards compatibility"),
