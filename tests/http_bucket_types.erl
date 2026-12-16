@@ -54,13 +54,32 @@
 confirm() ->
     application:start(ibrowse),
     ?LOG_INFO("Deploy some nodes"),
-    Nodes = rt:build_cluster(4, [], [
-                                     {riak_core, [{default_bucket_props,
-                                                   [
-                                                       {n_val, 2},
-                                                       {allow_mult, true},
-                                                       {dvv_enabled, true}
-                                                   ]}]}]),
+    Nodes =
+        rt:build_cluster(
+            4,
+            [],
+            [
+                {
+                    riak_core,
+                    [
+                        {
+                            default_bucket_props,
+                            [
+                                {n_val, 2},
+                                {allow_mult, true},
+                                {dvv_enabled, true}
+                            ]
+                        },
+                        {ring_creation_size, 16},
+                        {handoff_concurrency, 8},
+                        {forced_ownership_handoff, 8},
+                        {vnode_inactivity_timeout, 4000},
+                        {vnode_management_timer, 2000}
+                    ]
+                },
+                {riak_kv, [{api_block_list, []}]}
+            ]
+        ),
     Node = hd(Nodes),
 
     RMD = riak_test_runner:metadata(),
