@@ -146,7 +146,9 @@ confirm() ->
     ok = erpc:call(Node, riak_core_console, security_enable, [[]]),
     lists:foreach(
         fun(N) ->
-            rt:wait_until(erpc:call(N, riak_core_security, is_enabled, []))
+            rt:wait_until(
+                fun() -> erpc:call(N, riak_core_security, is_enabled, []) end
+            )
         end,
         Nodes
     ),
