@@ -117,6 +117,11 @@ confirm() ->
             bitcask -> false;
             _ -> true
         end,
+    SupportQueries =
+        case proplists:get_value(backend, MD) of
+            leveled -> true;
+            _ -> false
+        end,
 
     ?LOG_INFO(
         "Checking SSL client OK without credentials as security not enabled"
@@ -638,22 +643,26 @@ confirm() ->
                     <<"John">>
                 )
             ),
-            ?assertMatch(
-                {
-                    error,
-                    <<
-                        "Permission denied: User 'user' does not have"
-                        " 'riak_kv.index' on default/hello"
-                    >>
-                },
-                rhc:range_query(
-                    C7,
-                    <<"hello">>,
-                    <<"name_bin">>,
-                    {<<"John">>, <<"John~">>}
-                )
-            ),
-
+            case SupportQueries of
+                true ->
+                    ?assertMatch(
+                        {
+                            error,
+                            <<
+                                "Permission denied: User 'user' does not have"
+                                " 'riak_kv.index' on default/hello"
+                            >>
+                        },
+                        rhc:range_query(
+                            C7,
+                            <<"hello">>,
+                            <<"name_bin">>,
+                            {<<"John">>, <<"John~">>}
+                        )
+                    );
+                false ->
+                    ok
+            end,
             ?LOG_INFO(
                 "Granting 2i permissions, checking that results come back"
             ),
@@ -675,16 +684,20 @@ confirm() ->
                     <<"John">>
                 )
             ),
-            ?assertMatch(
-                {ok,{keys,[]}},
-                rhc:range_query(
-                    C7,
-                    <<"hello">>,
-                    <<"name_bin">>,
-                    {<<"John">>, <<"John~">>}
-                )
-            ),
-
+            case SupportQueries of
+                true ->
+                    ?assertMatch(
+                        {ok,{keys,[]}},
+                        rhc:range_query(
+                            C7,
+                            <<"hello">>,
+                            <<"name_bin">>,
+                            {<<"John">>, <<"John~">>}
+                        )
+                    );
+                false ->
+                    ok
+            end,
             ?LOG_INFO("Checking that 2i on a bucket-type is disallowed"),
             ?assertMatch(
                 {error, {"403", _}},
@@ -695,21 +708,26 @@ confirm() ->
                     <<"John">>
                 )
             ),
-            ?assertMatch(
-                {
-                    error,
-                    <<
-                        "Permission denied: User 'user' does not have"
-                        " 'riak_kv.index' on list-keys-test/hello"
-                    >>
-                },
-                rhc:range_query(
-                    C7,
-                    {<<"list-keys-test">>, <<"hello">>},
-                    <<"name_bin">>,
-                    {<<"John">>, <<"John~">>}
-                )
-            ),
+            case SupportQueries of
+                true ->
+                    ?assertMatch(
+                        {
+                            error,
+                            <<
+                                "Permission denied: User 'user' does not have"
+                                " 'riak_kv.index' on list-keys-test/hello"
+                            >>
+                        },
+                        rhc:range_query(
+                            C7,
+                            {<<"list-keys-test">>, <<"hello">>},
+                            <<"name_bin">>,
+                            {<<"John">>, <<"John~">>}
+                        )
+                    );
+                false ->
+                    ok
+            end,
 
             ?LOG_INFO(
                 "Granting riak_kv.index on the bucket type, "
@@ -731,15 +749,20 @@ confirm() ->
                     <<"John">>
                 )
             ),
-            ?assertMatch(
-                {ok,{keys,[]}},
-                rhc:range_query(
-                    C7,
-                    {<<"list-keys-test">>, <<"hello">>},
-                    <<"name_bin">>,
-                    {<<"John">>, <<"John~">>}
-                )
-            ),
+            case SupportQueries of
+                true ->
+                    ?assertMatch(
+                        {ok,{keys,[]}},
+                        rhc:range_query(
+                            C7,
+                            {<<"list-keys-test">>, <<"hello">>},
+                            <<"name_bin">>,
+                            {<<"John">>, <<"John~">>}
+                        )
+                    );
+                false ->
+                    ok
+            end,
 
             ok
     end,

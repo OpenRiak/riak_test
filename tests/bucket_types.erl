@@ -44,16 +44,38 @@
                 {modfun, riak_kv_mapreduce, reduce_count_inputs},
                 undefined, true}]).
 
+-define(CONFIG,
+    [
+        {
+            riak_core,
+                [
+                    {
+                        default_bucket_props,
+                        [{allow_mult, true}, {dvv_enabled, true}, {n_val, 2}]
+                    },
+                    {ring_creation_size, 32},
+                    {handoff_concurrency, 8},
+                    {forced_ownership_handoff, 8},
+                    {vnode_inactivity_timeout, 4000},
+                    {vnode_management_timer, 2000}
+                ]
+        },
+        {
+            riak_kv,
+                [
+                    {tictacaae_active, active},
+                    {anti_entropy, passive},
+                    {replrtq_enablesrc, enabled},
+                    {api_block_list, []}
+                ]
+        }
+    ]
+).
+
 confirm() ->
     application:start(inets),
     ?LOG_INFO("Deploy some nodes"),
-    Nodes = rt:build_cluster(4, [], [
-                                     {riak_core, [{default_bucket_props,
-                                                   [
-                                                       {n_val, 2},
-                                                       {allow_mult, true},
-                                                       {dvv_enabled, true}
-                                                   ]}]}]),
+    Nodes = rt:build_cluster(4, [], ?CONFIG),
     Node = hd(Nodes),
 
     RMD = riak_test_runner:metadata(),
